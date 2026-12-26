@@ -11,7 +11,6 @@
 SystemMode_t     g_systemMode     = MODE_AUTO;
 FailState_t      g_failState      = FAIL_NONE;
 MoistureState_t  g_moistState     = MOISTURE_DRY;
-uint32_t         g_pumpCooldownMs = 0;
 
 
 void State_Init(void)
@@ -41,7 +40,7 @@ void State_Auto(void)
 
     if (g_failState == FAIL_NONE)
     {
-        if (g_moistState == MOISTURE_DRY)
+        if (g_moistState == MOISTURE_DRY && Pump_ReadyToWater())
         {
             Debug_Print("AUTO: Soil dry → pump for 2s\r\n");
             Pump_Run2s();
@@ -54,7 +53,8 @@ void State_Auto(void)
         }
         else
         {
-            Debug_Print("AUTO: Soil wet → no watering\r\n");
+            Debug_Print(g_moistState == MOISTURE_WET ? "AUTO: Soil wet → no watering\r\n"
+                                                     : "AUTO: Waiting for the last watering to soak in\r\n");
         }
     }
     else
@@ -82,7 +82,7 @@ void State_UpdateMoisture(void)
     Debug_Print(dbg);
 
     char msg[128];
-    snprintf(msg, sizeof(msg), "{\"MoistureLevel\": %.2f}\n", m);
+    snprintf(msg, sizeof(msg), "{\"MoistureLevel\": %.2f}\n", m.percent);
     UART_Send(msg);
 }
 

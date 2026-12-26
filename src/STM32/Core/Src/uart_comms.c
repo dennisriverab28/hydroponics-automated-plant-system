@@ -13,20 +13,19 @@
 extern UART_HandleTypeDef huart1;
 
 static uint8_t rxByte;
-static char uart_rx_buffer[128];
-static volatile uint8_t uart_rx_index = 0;
 
-
-static void UART_ClearBuffer(void)
-{
-    memset(uart_rx_buffer, 0, sizeof(uart_rx_buffer));
-    uart_rx_index = 0;
-}
+// Complete lines wait here until the main loop handles them, so two commands that
+// arrive close together can't run into each other.
+#define CMD_SLOTS   8
+#define CMD_LENGTH  32
+static char cmd_queue[CMD_SLOTS][CMD_LENGTH];
+static volatile uint8_t cmd_head = 0;
+static volatile uint8_t cmd_tail = 0;
+static uint8_t cmd_length = 0;
 
 
 void UART_Init(void)
 {
-    UART_ClearBuffer();
     HAL_UART_Receive_IT(&huart1, &rxByte, 1);
 }
 
@@ -44,28 +43,27 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
     {
         if (rxByte == '\n')
         {
-            uart_rx_buffer[uart_rx_index] = '\0';
+            uint8_t next = (cmd_head + 1) % CMD_SLOTS;
+            cmd_queue[cmd_head][cmd_length] = '\0';
+            if (cmd_length > 0 && next != cmd_tail)
+                cmd_head = next;
+            cmd_length = 0;
         }
-        else if (uart_rx_index < sizeof(uart_rx_buffer) - 1)
+        else if (cmd_length < CMD_LENGTH - 1)
         {
-            uart_rx_buffer[uart_rx_index++] = rxByte;
+            cmd_queue[cmd_head][cmd_length++] = rxByte;
         }
 
         HAL_UART_Receive_IT(&huart1, &rxByte, 1);
     }
 }
 
-// Classify/parse and process any recieved UART message
-void UART_ProcessReceived(void)
+static void UART_RunCommand(const char *cmd)
 {
-    if (uart_rx_buffer[0] == '\0')
-        return;
+    if (strcmp(cmd, "PUMP_ON") == 0)       CMD_PumpOn();
+    else if (strcmp(cmd, "PUMP_OFF") == 0) CMD_PumpOff();
 
-
-    if (strcmp(uart_rx_buffer, "PUMP_ON") == 0)       CMD_PumpOn();
-    else if (strcmp(uart_rx_buffer, "PUMP_OFF") == 0) CMD_PumpOff();
-
-    else if (strcmp(uart_rx_buffer, "PUMP_2S") == 0)  {
+    else if (strcmp(cmd, "PUMP_2S") == 0)  {
     	CMD_PumpRun2s();
 
         char msg[128];
@@ -74,24 +72,32 @@ void UART_ProcessReceived(void)
         UART_Send(msg);
     }
 
-    else if (strcmp(uart_rx_buffer, "LED_PURPLE") == 0)   CMD_LED_Purple();
-    else if (strcmp(uart_rx_buffer, "LED_OFF") == 0)      CMD_LED_Off();
-    else if (strcmp(uart_rx_buffer, "LED_FLASHRED") == 0) CMD_LED_FlashRed();
-    else if (strcmp(uart_rx_buffer, "LED_FULL") == 0)     CMD_LED_Full();
-    else if (strncmp(uart_rx_buffer, "LED_DIM", 7) == 0)   CMD_LED_Dim();
+    else if (strcmp(cmd, "LED_PURPLE") == 0)   CMD_LED_Purple();
+    else if (strcmp(cmd, "LED_OFF") == 0)      CMD_LED_Off();
+    else if (strcmp(cmd, "LED_FLASHRED") == 0) CMD_LED_FlashRed();
+    else if (strcmp(cmd, "LED_FULL") == 0)     CMD_LED_Full();
+    else if (strncmp(cmd, "LED_DIM", 7) == 0)   CMD_LED_Dim(cmd);
 
 
-    else if (strcmp(uart_rx_buffer, "REQ_MOIST") == 0)    CMD_Request_Moisture();
-    else if (strcmp(uart_rx_buffer, "REQ_POWER") == 0)    CMD_Request_Power();
+    else if (strcmp(cmd, "REQ_MOIST") == 0)    CMD_Request_Moisture();
+    else if (strcmp(cmd, "REQ_POWER") == 0)    CMD_Request_Power();
 
-    else if (strcmp(uart_rx_buffer, "MODE_AUTO") == 0) {
+    else if (strcmp(cmd, "MODE_AUTO") == 0) {
         State_SetMode(MODE_AUTO);
     }
-    else if (strcmp(uart_rx_buffer, "MODE_MANUAL") == 0) {
+    else if (strcmp(cmd, "MODE_MANUAL") == 0) {
         State_SetMode(MODE_MANUAL);
     }
+}
 
-    UART_ClearBuffer();
+// Run every command received since the last call, in order
+void UART_ProcessReceived(void)
+{
+    while (cmd_tail != cmd_head)
+    {
+        UART_RunCommand(cmd_queue[cmd_tail]);
+        cmd_tail = (cmd_tail + 1) % CMD_SLOTS;
+    }
 }
 
 
@@ -134,10 +140,10 @@ void CMD_LED_Full(void)
     grow_full_brightness();
 }
 
-void CMD_LED_Dim(void)
+void CMD_LED_Dim(const char *command)
 {
     int value = 0;
-    sscanf(uart_rx_buffer, "LED_DIM %d", &value);
+    sscanf(command, "LED_DIM %d", &value);
 
     if (value < 0) value = 0;
     if (value > 255) value = 255;
@@ -151,7 +157,7 @@ void CMD_Request_Moisture(void)
     MoistureReading_t m = Moisture_Read();
 
     char msg[128];
-    snprintf(msg, sizeof(msg), "{\"MoistureLevel\": %.2f}\n", m);
+    snprintf(msg, sizeof(msg), "{\"MoistureLevel\": %.2f}\n", m.percent);
     UART_Send(msg);
 }
 
@@ -162,7 +168,7 @@ void CMD_Request_Power(void)
     INA219_Read(&d);
 
     char msg[128];
-    snprintf(msg, sizeof(msg), "{\"GrowLEDPower\": %.2f}\n", d);
+    snprintf(msg, sizeof(msg), "{\"GrowLEDPower\": %.2f}\n", d.power_mW);
     UART_Send(msg);
 }
 

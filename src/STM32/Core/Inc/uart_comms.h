@@ -21,7 +21,7 @@ void CMD_LED_Purple(void);
 void CMD_LED_Off(void);
 void CMD_LED_FlashRed(void);
 void CMD_LED_Full(void);
-void CMD_LED_Dim(void);
+void CMD_LED_Dim(const char *command);
 
 void CMD_Request_Moisture(void);
 void CMD_Request_Power(void);

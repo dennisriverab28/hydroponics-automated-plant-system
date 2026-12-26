@@ -33,7 +33,6 @@
 #include "rtos.h"
 #include "rtos_tasks.h"
 #include "system_state.h"
-#include "uart_queue.h"
 #include "moisture_model.h"
 
 /* USER CODE END Includes */
@@ -139,13 +138,13 @@ int main(void)
       State_Init();
       UART_Init();
       RTOS_Init();
-      UQ_Init();
 
       // Add tasks based on period
       RTOS_AddTask(Task_UART,      500);
       RTOS_AddTask(Task_Moisture,  5000);
       RTOS_AddTask(Task_INA219,    5000);
       RTOS_AddTask(Task_Pump,      5000);
+      RTOS_AddTask(Task_PumpTimer, 50);
       RTOS_AddTask(Task_LED,       10000);
       RTOS_AddTask(Task_Heartbeat, 2000);
 
@@ -505,44 +504,6 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
-/* USER CODE BEGIN 4 */
-
-// ======== BUTTON CALIBRATION HANDLING ========
-uint32_t button_down_time = 0;
-bool button_waiting_for_release = false;
-
-void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
-{
-    if (GPIO_Pin == B1_Pin)
-    {
-
-        if (!button_waiting_for_release)
-        {
-            button_waiting_for_release = true;
-            button_down_time = HAL_GetTick();
-        }
-
-        else
-        {
-            uint32_t held = HAL_GetTick() - button_down_time;
-            button_waiting_for_release = false;
-
-            if (held < 1000)
-            {
-                Debug_Print("BUTTON: Short press → Calibrate WET\r\n");
-                Moisture_Calibrate_Wet();
-            }
-            else
-            {
-                Debug_Print("BUTTON: Long press → Calibrate DRY\r\n");
-                Moisture_Calibrate_Dry();
-            }
-        }
-    }
-}
-
-/* USER CODE END 4 */
-
 
 /* USER CODE END 4 */
 

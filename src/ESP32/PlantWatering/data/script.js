@@ -46,9 +46,7 @@ function onMessage(event){
             }
 
             if (firstMoistureReceived) {
-                let flippedMoisture = 1 - moistureLevel;
-                flippedMoisture = Math.min(Math.max(flippedMoisture, 0), 1);
-                updateMoistureGraph(flippedMoisture);
+                updateMoistureGraph(Math.min(Math.max(moistureLevel, 0), 100));
             }
 
         } 
@@ -225,13 +223,9 @@ function sendManualWaterCommand(){
 
     const btn = document.getElementById("ManualWaterButton");
     btn.disabled = true; // Disable  button to prevent multiple presses
-    websocket.send("PUMP_ON");
+    websocket.send("PUMP_2S"); // The STM32 times the pump and logs the watering
 
-    // Off after 2 seconds
-    setTimeout(() => {
-        websocket.send("PUMP_OFF");
-        btn.disabled = false;
-    }, 2000);
+    setTimeout(() => { btn.disabled = false; }, 2000);
 }
 
 function sendToggleGrowLEDCommand(){

@@ -17,6 +17,10 @@
 
 #define INA219_SHUNT_R_OHMS   0.1f
 
+/* 32 V bus, +/-320 mV shunt (3.2 A with 0.1 ohm), 12-bit, continuous. The earlier
+ * value, 0x019F, used the +/-40 mV range, which tops out at 400 mA. */
+#define INA219_CONFIG_32V_3A  0x399F
+
 
 #define INA219_MAX_CURRENT_MA 800
 

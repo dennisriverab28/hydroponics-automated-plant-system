@@ -62,6 +62,12 @@ void Task_Pump(void)
 }
 
 
+void Task_PumpTimer(void)
+{
+    Pump_Service();
+}
+
+
 void Task_LED(void)
 {
     // NOP

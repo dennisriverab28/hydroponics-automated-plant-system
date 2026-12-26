@@ -30,15 +30,16 @@ void INA219_Init(void)
     Debug_Print("INA219: Initializing...\r\n");
 
     INA219_WriteRegister(INA219_CALIB_REG, calibrationValue);
-    INA219_WriteRegister(INA219_CONFIG_REG,0x019F);
+    INA219_WriteRegister(INA219_CONFIG_REG, INA219_CONFIG_32V_3A);
     Debug_Print("INA219: Ready.\r\n");
 }
 
 void INA219_Read(INA219_Data_t *out)
 {
-    uint16_t rawShunt = INA219_ReadRegister(INA219_SHUNT_REG);
+    // Shunt and current are signed
+    int16_t  rawShunt = (int16_t)INA219_ReadRegister(INA219_SHUNT_REG);
     uint16_t rawBus   = INA219_ReadRegister(INA219_BUS_REG);
-    uint16_t rawCurrent = INA219_ReadRegister(INA219_CURRENT_REG);
+    int16_t  rawCurrent = (int16_t)INA219_ReadRegister(INA219_CURRENT_REG);
     uint16_t rawPower = INA219_ReadRegister(INA219_POWER_REG);
 
     out->shunt_mV = (float)rawShunt * 0.01f;

@@ -13,6 +13,7 @@ extern WS28XX_HandleTypeDef ws_led;
 void init_grow_leds();
 void update_grow_leds(uint8_t brightness);
 void flash_error_led();
+void set_grow_purple(uint8_t intensity);
 
 
 void grow_set_brightness(uint8_t brightness);

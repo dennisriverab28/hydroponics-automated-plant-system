@@ -12,94 +12,71 @@
 </p>
 
 <p align="center">
-  A dual-microcontroller smart garden. An <b>STM32L476</b> runs bare-metal firmware on a custom cooperative (time-triggered) scheduler for all
-  sensing, pump, and grow-light control; an <b>ESP32</b> hosts a WiFi dashboard with live<br>
-  moisture & power graphs, a watering log, and manual controls — talking to each other over UART JSON.
+  A two-board smart garden. An <b>STM32L476</b> reads the sensors and runs the pump and grow lights. An
+  <b>ESP32</b> hosts a live web dashboard. They talk to each other over UART.
 </p>
 
 <p align="center">
-  <i>ECE 4380 — Embedded Systems, Texas Tech University · Alex (SlashAlexx) · Dennis Rivera</i>
+  <i>ECE 4380 — Embedded Systems, Texas Tech University · Alex Roberts · Dennis Rivera</i>
 </p>
 
 ---
 
-## ✨ What it does
+## What it does
 
-- 🌱 **Auto watering** — reads a capacitive soil-moisture sensor (ADC) and runs the pump for 2 s
-  whenever the soil reads dry.
-- 💡 **Addressable grow lights** — drives a WS2812B RGB LED strip via a custom PWM bit-bang driver
-  (`ws28xx.c`), with full / dimmed brightness modes.
-- ⚡ **Overcurrent protection** — an INA219 power monitor watches grow-light current and flashes an
-  error LED if it exceeds 1.5 A.
-- 🧵 **Bare-metal firmware + custom scheduler** — a 6-state machine (Init, Auto, Manual, MoistureUpdate, PowerCheck, Tick)
-  schedules sensing, control, and UART comms concurrently.
-- 🔌 **UART JSON link** — the STM32 streams live readings (`{"MoistureLevel": 84.0}`) and accepts
-  commands (`AUTO`, `MANUAL`, `LED_FULL`, `LED_DIM0`, `PUMP_ON`, `PUMP_OFF`).
-- 📊 **WiFi dashboard** — the ESP32 serves a WebSocket dashboard from SPIFFS: rolling moisture &
-  LED-power charts, a color-gradient moisture gauge, a timestamped watering log, and manual buttons.
-
-## 🏗 Architecture
+- **Automatic watering:** when the soil reads dry, the pump runs for 2 seconds, then waits 30 seconds for the water to soak in.
+- **Grow lights:** 20 addressable WS2812B LEDs. A timer and DMA generate the 800 kHz signal, so the CPU doesn't time each bit.
+- **Power monitoring:** an INA219 measures the lights' voltage, current and power. Over 800 mA the lights dim, and over 1.5 A they flash red and watering stops.
+- **Dashboard:** live moisture and power graphs, a watering log, and buttons for the pump and lights.
+- **Scheduler:** a small cooperative scheduler runs each task on a timer. Each task has to finish before the next one starts.
 
 ```mermaid
 flowchart LR
-    subgraph STM32 [STM32L476 · bare-metal + custom scheduler]
-        MS[Soil moisture · ADC] --> CORE[State machine]
-        INA[INA219 · I2C] --> CORE
-        CORE --> PUMP[Relay → water pump]
-        CORE --> LED[WS2812B grow lights]
-    end
-    CORE <-->|UART · JSON| ESP[ESP32]
-    subgraph ESP32 [ESP32 · WiFi dashboard]
-        ESP --> WS[WebSocket server / SPIFFS]
-        WS --> UI[Browser: graphs · gauge · log · controls]
-    end
+    MS[Soil moisture] --> STM[STM32L476]
+    INA[INA219 power sensor] --> STM
+    STM --> PUMP[Relay and water pump]
+    STM --> LED[WS2812B grow lights]
+    STM <-->|UART| ESP[ESP32]
+    ESP <-->|WebSocket| UI[Web dashboard]
 ```
 
-## 🔌 Hardware
+## Status
 
-| Component | Detail |
-| --------- | ------ |
-| Control MCU | STM32L476RGTx (ARM Cortex-M4) |
-| WiFi MCU | ESP32 |
-| Moisture sensor | Capacitive soil-moisture sensor (ADC) |
-| Power monitor | INA219 (I2C) — grow-light current / voltage |
-| Pump | Water pump via relay (GPIO) |
-| Grow lights | WS2812B addressable RGB LED strip |
-| Link | STM32 → ESP32 over UART (JSON packets) |
+This was a bench-tested class project. It wasn't run on live plants.
 
-## 🗂 Layout
+In December 2026 the code was reviewed again with AI help, and the problems below were fixed.
+**The fixes build and pass simulated tests, but have not been run on the hardware.**
 
-```text
-src/
-├── STM32/   # STM32L476 firmware (STM32CubeIDE) — custom cooperative scheduler (rtos.c), sensors, pump, WS2812B driver
-└── ESP32/   # ESP32 sketch — WiFi, WebSocket server, SPIFFS dashboard (HTML/CSS/JS)
-```
+- Commands that arrive close together no longer merge. Before, a lost `PUMP_OFF` could leave the pump running.
+- The pump turns itself off after 5 seconds if no "off" command arrives, and it no longer pauses everything else.
+- The moisture graph gets real percentages. Before, it was sent the wrong data.
+- The power sensor now reads up to 3.2 A. Its old setting stopped at 400 mA, so the current limits could never trigger.
 
-## 🚀 Quickstart
+**Known limits**
 
-**STM32 firmware**
-```text
-1. Open src/STM32 in STM32CubeIDE.
-2. Build for the STM32L476RGTx target.
-3. Flash over ST-Link.
-```
+- The wet and dry readings are only 10 ADC counts apart, so the sensor needs recalibrating for a new setup
+  (`wet_adc` and `dry_adc` in `moisture_sensor.c`).
+- The STM32 has a manual mode, but the dashboard has no button for it.
+- The dashboard doesn't reload old graph data after a page refresh.
 
-**ESP32 dashboard**
-```text
-1. Open src/ESP32 in Arduino IDE / PlatformIO.
-2. Set your WiFi SSID + password.
-3. Upload the SPIFFS dashboard assets, then flash the sketch.
-4. Browse to http://<ESP32-IP>/ on the same network.
-```
+## Commands (ESP32 to STM32)
 
-Wire the STM32 ⇄ ESP32 UART (TX/RX + common ground) and power both rails before running.
+`PUMP_ON` · `PUMP_OFF` · `PUMP_2S` · `LED_FULL` · `LED_OFF` · `LED_PURPLE` · `LED_DIM <0-255>` ·
+`MODE_AUTO` · `MODE_MANUAL` · `REQ_MOIST` · `REQ_POWER`
 
-## 🧰 Stack
+## Team
 
-| Layer | Tech |
-| ----- | ---- |
-| Firmware | C, custom cooperative scheduler, STM32 HAL (STM32CubeIDE) |
-| Connectivity | ESP32, WiFi, WebSocket, SPIFFS |
-| Sensing | Capacitive moisture (ADC), INA219 (I2C) |
-| Actuation | Relay-driven pump, WS2812B grow lights |
-| Dashboard | HTML / CSS / JavaScript (served from ESP32) |
+| Who | What |
+|---|---|
+| **Dennis Rivera** | STM32 firmware, LED driver, sensor calibration, wiring and soldering (LED strips, pump, relay, battery, buck converters) |
+| **Alex Roberts** | ESP32 firmware and web dashboard |
+
+## Setup
+
+**STM32:** open `src/STM32` in STM32CubeIDE, build for the STM32L476RGTx, and flash over ST-Link.
+
+**ESP32:** open `src/ESP32/PlantWatering` in the Arduino IDE, install AsyncTCP, ESPAsyncWebServer and
+ArduinoJson, add your WiFi details to `data/auth.json`, upload the `data` folder to SPIFFS, then flash.
+Open the IP address it prints in a browser.
+
+Connect the two boards' UART lines (TX to RX) and share a ground.
