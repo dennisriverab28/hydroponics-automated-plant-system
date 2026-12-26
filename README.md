@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="Automated Hydroponics System" width="100%">
+  <img src="docs/banner.svg" alt="Self-Watering Smart Garden" width="100%">
 </p>
 
 <p align="center">
