@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <i>ECE 4380 — Embedded Systems, Texas Tech University · Alex Roberts · Dennis Rivera</i>
+  <i>ECE 4380 — Embedded Systems, Texas Tech University · Alex Roberts · Dennis Rivera · Kohen Yoakum</i>
 </p>
 
 ---
@@ -44,7 +44,7 @@ flowchart LR
 
 This was a bench-tested class project. It wasn't run on live plants.
 
-In December 2026 the code was reviewed again with AI help, and the problems below were fixed.
+In December 2026 the code was reviewed again, and the problems below were fixed.
 **The fixes build and pass simulated tests, but have not been run on the hardware.**
 
 - Commands that arrive close together no longer merge. Before, a lost `PUMP_OFF` could leave the pump running.
@@ -70,6 +70,7 @@ In December 2026 the code was reviewed again with AI help, and the problems belo
 |---|---|
 | **Dennis Rivera** | STM32 firmware, LED driver, sensor calibration, wiring and soldering (LED strips, pump, relay, battery, buck converters) |
 | **Alex Roberts** | ESP32 firmware and web dashboard |
+| **Kohen Yoakum** | Project team member |
 
 ## Setup
 
